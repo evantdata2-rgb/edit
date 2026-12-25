@@ -1,0 +1,82 @@
+name: FCP Craft desktop
+on:
+  public:
+  push:
+    branches: [main]
+    paths: ['desktop.patch', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fcp-craft-desktop
+  cancel-in-progress: true
+jobs:
+  packages:
+    if: github.repository == 'evantdata2-rgb/edit' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/filmcraft
+          ref: f34bf1353227a3108e7b9b11c1f3b1b417a82166
+          path: filmcraft
+          persist-credentials: false
+      - name: Apply FCP Craft changes
+        shell: bash
+        working-directory: filmcraft
+        run: |
+          set -euo pipefail
+          git -C .. show HEAD:desktop.patch > ../source.patch
+          git -c core.autocrlf=false apply --ignore-space-change --whitespace=nowarn ../source.patch
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+          mkdir ../deliver
+      - name: Windows x64 application
+        if: runner.os == 'Windows'
+        working-directory: filmcraft
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          cargo build --release --locked -p filmcraft --features filmcraft/neural-voices --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target/x86_64-pc-windows-msvc/release/filmcraft.exe ../deliver/FCP-Craft-x64.exe
+          Get-FileHash ../deliver/FCP-Craft-x64.exe
+      - name: Universal macOS DMG
+        if: runner.os == 'macOS'
+        working-directory: filmcraft
+        env:
+          MACOS_SIGN_IDENTITY: '-'
+          FILMCRAFT_VERSION: 0.21.1-fcpcraft
+          DIST: ${{ runner.temp }}/craft-dist
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          bash packaging/macos/package.sh --arch universal
+          cp "$DIST"/*.dmg ../deliver/FCP-Craft-Universal.dmg
+          hdiutil verify ../deliver/FCP-Craft-Universal.dmg
+          codesign --verify --strict ../deliver/FCP-Craft-Universal.dmg
+          shasum -a 256 ../deliver/FCP-Craft-Universal.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: FCP-Craft-${{ runner.os }}
+          path: deliver/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Test magnetic editing and persistence
+        if: runner.os == 'macOS'
+        working-directory: filmcraft
+        run: |
+          cargo test --locked --release --target aarch64-apple-darwin -p filmcraft-edit -p filmcraft-format -p filmcraft-engine --lib magnetic_
+          cargo test --locked --release --target aarch64-apple-darwin -p filmcraft-edit -p filmcraft-engine --lib flow_lane_
