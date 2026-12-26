@@ -1474,7 +1474,21 @@
                      st2.active_sequence = Some(id);
                      if !st2.open_sequences.contains(&id) {
                          st2.open_sequences.push(id);
-@@ -2282,8 +2307,14 @@
+@@ -1959,6 +1984,13 @@
+                         let end = placed_end(s, &ids).unwrap_or_default();
+                         place_items(s, &json!({"time": end.0}), &json!(rest.iter().map(|i| i.0).collect::<Vec<_>>()))?;
+                     }
++                }
++                // Form the spine after all source ranges have been placed. This
++                // stays in the creation transaction so a failed pack rolls back.
++                if !from_ids.is_empty() && bool_p(p, "flow") == Some(true)
++                    && s.active_sequence().is_some_and(|q| q.video_tracks.first().is_some_and(|t| !t.items.is_empty()))
++                {
++                    crate::flow::set_mode(s, &json!({"on":true}))?;
+                 }
+                 s.events.push(crate::Event::OpenSequence(id));
+                 Ok(json!({"sequence": id.0}))
+@@ -2282,8 +2314,14 @@
                  crate::captions::delete(s, &caps, false)?;
                  return Ok(Value::Null);
              }
@@ -1490,7 +1504,7 @@
              s.edit_sequence("Cut", |q, _, st| {
                  edit::delete_items(q, &sel);
                  st.selection.clear();
-@@ -2329,6 +2360,12 @@
+@@ -2329,6 +2367,12 @@
                      Some(clips) => with_links(s, &clips),
                      None => s.state.selection.clone(),
                  };
@@ -1503,7 +1517,7 @@
                  let caps = if clips_and_captions_selected(s, p) { s.state.caption_selection.clone() } else { Default::default() };
                  s.edit_sequence("Clear", |q, _, st| {
                      edit::delete_items(q, &sel);
-@@ -2365,6 +2402,12 @@
+@@ -2365,6 +2409,12 @@
                      Some(clips) => with_links(s, &clips),
                      None => s.state.selection.clone(),
                  };
@@ -1516,7 +1530,7 @@
                  let caps = if clips_and_captions_selected(s, p) { s.state.caption_selection.clone() } else { Default::default() };
                  s.edit_sequence("Ripple Delete", |q, _, st| {
                      let spans = edit::ripple_delete_items(q, &sel)?;
-@@ -2970,6 +3013,65 @@
+@@ -2970,6 +3020,65 @@
              close_gap(s, tr, t)?;
              Ok(Value::Null)
          }),
@@ -1582,7 +1596,7 @@
          cmd!("sequence.snap", "Snap in Timeline", ["Sequence"], Some("S"), r#"{"on":bool?}"#, always, |s, p| {
              s.state.snapping = bool_p(p, "on").unwrap_or(!s.state.snapping);
              Ok(json!({"snapping": s.state.snapping}))
-@@ -3489,6 +3591,20 @@
+@@ -3489,6 +3598,20 @@
              let v = crate::clip_ops::source_view(s, item).ok_or_else(|| bad("source.inspect", "the source item is gone"))?;
              Ok(v.to_json(s.state.source_playhead))
          }),
@@ -1603,7 +1617,7 @@
          cmd!("source.insert", "Insert", ["Clip"], Some(","), r#"{"matchSequence":bool=false}"#, has_source, |s, p| {
              let item = s.state.source_item;
              edit_matching_sequence(s, p, item, "Insert", |s| edit_at_source(s, true))
-@@ -3595,6 +3711,9 @@
+@@ -3595,6 +3718,9 @@
                      .or_else(|| p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)))
                      .unwrap_or_default();
                  let clips = with_links_p(s, p, c);
@@ -1613,7 +1627,7 @@
                  // a ripple trim's step records the ripple id, whichever command runs it
                  let outer = s.command_origin.clone();
                  if mode == TrimMode::Ripple {
-@@ -4981,8 +5100,11 @@
+@@ -4981,8 +5107,11 @@
              }
          }
      }
@@ -1625,7 +1639,7 @@
  }
  
  /// Timeline clips (track kind, track index, item) and the sequence markers that go with them.
-@@ -4992,6 +5114,7 @@
+@@ -4992,6 +5121,7 @@
      st.clipboard = clips;
      st.clipboard_markers = markers;
      st.clipboard_transitions.clear();
@@ -1633,7 +1647,7 @@
      st.caption_clipboard.clear();
      st.clipboard_copies += 1;
      st.attribute_choice = None;
-@@ -5062,6 +5185,7 @@
+@@ -5062,6 +5192,7 @@
      let clip = s.state.clipboard.clone();
      let markers = if s.state.copy_paste_sequence_markers { s.state.clipboard_markers.clone() } else { Vec::new() };
      let transitions = s.state.clipboard_transitions.clone();
@@ -1641,7 +1655,7 @@
      let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
          let mut placements = Vec::new();
          let mut links = std::collections::HashMap::new();
-@@ -5084,8 +5208,28 @@
+@@ -5084,8 +5215,28 @@
              }
              placements.push((t.id, it));
          }
@@ -1672,7 +1686,7 @@
          // the copied transitions go onto the pasted clips, on the track those clips landed on
          for (_, _, x) in &transitions {
              let from = x.from.and_then(|c| new_ids.get(&c).copied());
-@@ -5096,14 +5240,14 @@
+@@ -5096,14 +5247,14 @@
                  continue;
              }
              let Some(t) = q.track_mut(track) else { continue };
@@ -1692,7 +1706,7 @@
          st.selection = ids;
 --- /dev/null
 +++ b/crates/engine/src/flow.rs
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,335 @@
 +//! Headless command bridge for the opt-in Flow lane engine.
 +use filmcraft_edit::flow::{self, FlowEdit};
 +use filmcraft_project::{ClipId, TrackId};
@@ -1922,6 +1936,27 @@
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    #[test]
++    fn magnetic_media_drop_creates_one_undoable_story() {
++        let mut s = Session::default();
++        s.execute("file.openDemoProject", json!({})).unwrap();
++        let item = s.project.items.values().find(|i| i.has_video() && i.has_audio() && i.as_media().is_some()).unwrap().id;
++        for (params, count) in [
++            (json!({"fromItem":item.0,"flow":true}), 1),
++            (json!({"fromItems":[item.0,item.0],"flow":true}), 2),
++        ] {
++            let before = s.project.clone();
++            s.execute("file.newSequence", params).unwrap();
++            let q = s.active_sequence().unwrap();
++            assert!(q.flow.enabled && q.output_ready());
++            assert_eq!(q.flow.story.as_ref().unwrap().spine.len(), count);
++            s.execute("edit.undo", json!({})).unwrap();
++            assert_eq!(s.project, before);
++        }
++        s.execute("file.newSequence", json!({"fromItem":item.0,"flow":false})).unwrap();
++        assert!(!active(&s));
++    }
 +
 +    #[test]
 +    fn flow_lane_engine_mode_is_opt_in_and_delete_is_undoable() {
@@ -3609,6 +3644,20 @@
          "sequence.snap" => Some(st.snapping),
          "sequence.linkedSelection" => Some(st.linked_selection),
          "sequence.selectionFollowsPlayhead" => Some(st.selection_follows_playhead),
+@@ -745,6 +748,13 @@
+ ) -> Result<Value, String> {
+     app.ui.script.sync_project(&app.session.project_instance, &app.session.state.script_tabs);
+     app.ui.project_panel.sync_project(&app.session.project_instance);
++    if !app.engine_call && app.ui.workspace == crate::dock::STUDIO_WORKSPACE
++        && (id == "file.newSequenceFromClip"
++            || (id == "file.newSequence" && (params.get("fromItem").is_some() || params.get("fromItems").is_some())))
++        && params.get("flow").is_none() && (params.is_object() || params.is_null())
++    {
++        params["flow"] = json!(true);
++    }
+     if let Some(command) = export_preview_command(app, id, &params) {
+         return crate::panels::export_mode::preview_command(app, command, &params);
+     }
 --- a/crates/ui-egui/src/os_window.rs
 +++ b/crates/ui-egui/src/os_window.rs
 @@ -53,7 +53,7 @@
@@ -3792,6 +3841,32 @@
      #[test]
      fn new_sequence_sends_its_settings_to_the_command() {
          let cur = SequenceSettings::default();
+--- a/crates/ui-egui/src/panels/timeline/drops.rs
++++ b/crates/ui-egui/src/panels/timeline/drops.rs
+@@ -668,7 +668,8 @@
+     match drop {
+         EmptyDrop::Items(items) => {
+             let ids: Vec<u64> = items.iter().map(|i| i.0).collect();
+-            if let Err(e) = app.session.execute("file.newSequence", json!({"fromItems": ids})) {
++            let magnetic = app.ui.workspace == crate::dock::STUDIO_WORKSPACE;
++            if let Err(e) = app.session.execute("file.newSequence", json!({"fromItems": ids, "flow": magnetic})) {
+                 fail(app, e);
+             }
+         }
+@@ -688,6 +689,13 @@
+ /// Image Default Duration), not its media's.
+ fn sequence_from(app: &mut FilmcraftApp, items: &[ItemId]) {
+     let Some((first, rest)) = items.split_first() else { return };
++    if app.ui.workspace == crate::dock::STUDIO_WORKSPACE {
++        let ids: Vec<u64> = items.iter().map(|id| id.0).collect();
++        if let Err(e) = app.session.execute("file.newSequence", json!({"fromItems": ids, "flow": true})) {
++            fail(app, e);
++        }
++        return;
++    }
+     if let Err(e) = app.session.execute("file.newSequence", json!({"fromItem": first.0})) {
+         fail(app, e);
+         return;
 --- a/crates/ui-egui/src/panels/timeline/edits.rs
 +++ b/crates/ui-egui/src/panels/timeline/edits.rs
 @@ -197,7 +197,7 @@
