@@ -1,8 +1,2 @@
-// Set this to the parent of ProExtensionHost.framework installed by Apple's SDK.
-// E.g. HIJLAN_SDK_FRAMEWORK_DIR = /path/to/sdk/frameworks
-HIJLAN_SDK_FRAMEWORK_DIR = /Library/Developer/Frameworks
-// Set DEVELOPMENT_TEAM to your actual Apple team in Xcode Signing & Capabilities.
-// DEVELOPMENT_TEAM = YOUR_TEAM_ID
-
-// Override after checking the official SDK template/service entry framework.
-HIJLAN_SDK_LINK_FLAGS = $(inherited) -framework ProExtensionHost
+// Official Workflow Extension SDK 1.0.3 installation root.
+HIJLAN_SDK_ROOT = /Library/Developer/SDKs/WorkflowExtensionSDK.sdk

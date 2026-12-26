@@ -1,44 +1,180 @@
-name: HIJLAN Studio — macOS Extension DMG
+name: HIJLAN Studio — Encrypted SDK Universal DMG
 on:
   push:
-    branches: [hijlan-workflow-extension]
-  workflow_dispatch:
+    branches: [hijlan-sdk-public-build]
 permissions:
   contents: read
 concurrency:
-  group: hijlan-macos-${{ github.ref }}
+  group: hijlan-sdk-public-build
   cancel-in-progress: true
 jobs:
   macos:
     runs-on: macos-15-intel
-    timeout-minutes: 20
+    timeout-minutes: 25
+    environment: hijlan-sdk-build
     steps:
-      - name: Checkout HIJLAN extension branch
+      - name: Checkout isolated build branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Engine and UI bridge tests
         run: bash Tests/run.sh
-      - name: Xcode project and native source checks
+      - name: Initialize temporary SDK image
         shell: bash
         run: |
-          xcodebuild -version
-          xcodebuild -list -project "HIJLAN Studio.xcodeproj"
-          for f in Container/Info.plist Extension/Info.plist Container/Container.entitlements Extension/Extension.entitlements; do plutil -lint "$f"; done
-          xcrun swiftc -swift-version 5 -parse-as-library -typecheck Extension/MediaInspector.swift Extension/AudioScanJob.swift Extension/LocalVoice.swift Extension/FileTranscriber.swift Extension/DraftDragView.swift
-          xcrun swiftc -swift-version 5 -parse-as-library -typecheck Container/App.swift
-      - name: Check for Apple's Workflow Extension SDK
-        id: sdk
+          umask 077
+          : > "$RUNNER_TEMP/hijlan-sdk.dmg"
+      - name: Restore protected SDK part 01/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_00 }}
         shell: bash
         run: |
-          if ! path="$(bash Tools/find_sdk.sh)"; then
-            echo "::error::Apple's official Final Cut Pro Workflow Extension SDK is not installed on this runner. The real extension cannot be compiled without the SDK. No substitute DMG will be produced."
-            echo "### Blocked: Apple Workflow Extension SDK required" >> "$GITHUB_STEP_SUMMARY"
-            echo "Install the official Apple SDK on an authorized Mac runner and run the workflow again. No credentials or SDK binaries belong in this public repository." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          echo "HIJLAN_SDK_FRAMEWORK_DIR=$path" >> "$GITHUB_ENV"
-      - name: Compile and package universal test DMG
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 02/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_01 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 03/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_02 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 04/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_03 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 05/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_04 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 06/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_05 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 07/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_06 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 08/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_07 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 09/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_08 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 10/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_09 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 11/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_10 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 12/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_11 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 13/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_12 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 14/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_13 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 15/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_14 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 16/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_15 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 17/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_16 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 18/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_17 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 19/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_18 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Restore protected SDK part 20/20
+        env:
+          SDK_PART: ${{ secrets.HIJLAN_SDK_19 }}
+        shell: bash
+        run: |
+          umask 077
+          python3 -c 'import base64,os,pathlib; s=os.environ["SDK_PART"]; assert s, "Missing protected SDK part"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"hijlan-sdk.dmg"; target.open("ab").write(base64.b64decode(s,validate=True))'
+      - name: Verify and install signed Apple Workflow Extension SDK
+        shell: bash
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/hijlan-sdk.dmg"' EXIT
+          bash Tools/install_sdk.sh "$RUNNER_TEMP/hijlan-sdk.dmg"
+      - name: Build and verify universal developer test DMG
         run: bash Tools/build_dmg.sh
-      - name: Upload verified developer test DMG
+      - name: Verify no SDK installer is packaged
+        run: |
+          test -z "$(find build-ci -name 'Workflow_Extensions_SDK*.dmg' -o -name 'WorkflowExtensionSDK.sdk' -o -name 'libProExtension.a' -o -name '*.pkg')"
+      - name: Upload developer test DMG only
         uses: actions/upload-artifact@v4
         with:
           name: HIJLAN-Studio-0.2-Universal-TEST
@@ -46,4 +182,7 @@ jobs:
             build-ci/HIJLAN-Studio-0.2-Universal-TEST.dmg
             build-ci/HIJLAN-Studio-0.2-Universal-TEST.dmg.sha256
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
+      - name: Remove temporary SDK image
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hijlan-sdk.dmg"

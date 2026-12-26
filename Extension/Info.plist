@@ -27,7 +27,7 @@
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
-		<string>com.apple.FinalCut.WorkfloWExtension</string>
+		<string>com.apple.FinalCut.WorkflowExtension</string>
 		<key>ProExtensionPrincipalViewControllerClass</key>
 		<string>HIJLANExtensionViewController</string>
 		<key>ProExtensionAttributes</key>
@@ -38,5 +38,9 @@
 			<integer>480</integer>
 		</dict>
 	</dict>
+	<key>NSViewClipsToBounds</key>
+	<true/>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
 </dict>
 </plist>

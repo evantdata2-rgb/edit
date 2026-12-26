@@ -83,6 +83,12 @@
 			path = "Info.plist";
 			sourceTree = "<group>";
 		};
+		2FA1981B4A9A7A3E2F129435 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.c.h";
+			path = "HostBridge.h";
+			sourceTree = "<group>";
+		};
 		474008D5C9EE7C1A0AFDFA21 = {
 			isa = "PBXFileReference";
 			lastKnownFileType = "text.plist.entitlements";
@@ -136,6 +142,7 @@
 				"7AC40D5B8BB085D5380E35FE",
 				"DF745F0B5918B082CB29AEEB",
 				"037332809F225ED4751A82C6",
+				"2FA1981B4A9A7A3E2F129435",
 			);
 			path = "Extension";
 			sourceTree = "<group>";
@@ -391,12 +398,29 @@
 				SKIP_INSTALL = "YES";
 				ENABLE_APP_SANDBOX = "YES";
 				APPLICATION_EXTENSION_API_ONLY = "YES";
+				ADDITIONAL_SDKS = "$(HIJLAN_SDK_ROOT)";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(HIJLAN_SDK_FRAMEWORK_DIR)",
+					"$(HIJLAN_SDK_ROOT)/Library/Frameworks",
 				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_ROOT)/usr/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_ROOT)/usr/lib",
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = "Extension/HostBridge.h";
 				OTHER_LDFLAGS = (
-					"$(HIJLAN_SDK_LINK_FLAGS)",
+					"$(inherited)",
+					"-lProExtension",
+					"-framework",
+					"ProExtensionHost",
+					"-Xlinker",
+					"-e",
+					"-Xlinker",
+					"_ProExtensionMain",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -419,12 +443,29 @@
 				SKIP_INSTALL = "YES";
 				ENABLE_APP_SANDBOX = "YES";
 				APPLICATION_EXTENSION_API_ONLY = "YES";
+				ADDITIONAL_SDKS = "$(HIJLAN_SDK_ROOT)";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(HIJLAN_SDK_FRAMEWORK_DIR)",
+					"$(HIJLAN_SDK_ROOT)/Library/Frameworks",
 				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_ROOT)/usr/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_ROOT)/usr/lib",
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = "Extension/HostBridge.h";
 				OTHER_LDFLAGS = (
-					"$(HIJLAN_SDK_LINK_FLAGS)",
+					"$(inherited)",
+					"-lProExtension",
+					"-framework",
+					"ProExtensionHost",
+					"-Xlinker",
+					"-e",
+					"-Xlinker",
+					"_ProExtensionMain",
 				);
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

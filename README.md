@@ -52,3 +52,6 @@ Only matching constant-rate single-video SDR sources with zero start, no embedde
 
 ## CI build
 The separate GitHub Actions branch runs portable and macOS native source checks, then builds a real universal app and ad-hoc-signed test DMG only when the officially installed Apple Workflow Extension SDK is present. No Apple SDK, credentials or original design media are committed. If the hosted runner lacks the SDK, the workflow intentionally stops; it does not fabricate a plug-in. See Tools/build_dmg.sh.
+
+## Private SDK build
+This isolated private build branch uses the user-provided SDK version 1.0.3. The project adopts its additional SDK root, static service entry library, Objective-C bridging header, and exact extension registration point. The CI installer validates the SDK hash and installs on the macOS runner. Do not make this branch or repository public.
