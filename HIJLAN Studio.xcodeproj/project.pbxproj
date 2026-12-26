@@ -1,0 +1,508 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		8919F66F0992DE2AC46E5935 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "App.swift";
+			sourceTree = "<group>";
+		};
+		E27379664EC37C09C30E4EE4 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AudioScanJob.swift";
+			sourceTree = "<group>";
+		};
+		1690F197F1FB7025BE48D5DC = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "DraftDragView.swift";
+			sourceTree = "<group>";
+		};
+		3DC885B6533E659FE5D014C7 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ExtensionViewController.swift";
+			sourceTree = "<group>";
+		};
+		E2F7E7BB2DAA5E7E97A449F8 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "FileTranscriber.swift";
+			sourceTree = "<group>";
+		};
+		ADA3EB76091CB4B4D81515F2 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "LocalVoice.swift";
+			sourceTree = "<group>";
+		};
+		7AC40D5B8BB085D5380E35FE = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MediaInspector.swift";
+			sourceTree = "<group>";
+		};
+		29280D8C7E50E05361EE49C6 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.html";
+			path = "index.html";
+			sourceTree = "<group>";
+		};
+		DD1EA528473B7829BAF42E05 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.javascript";
+			path = "engine.js";
+			sourceTree = "<group>";
+		};
+		B7FB1F5EAE4F54DB606B43EC = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.javascript";
+			path = "panel.js";
+			sourceTree = "<group>";
+		};
+		7D00C1A0EB430127D813FFD2 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "file";
+			path = "sample.mp4";
+			sourceTree = "<group>";
+		};
+		D89D4825B7367B38D4824411 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.xml";
+			path = "Info.plist";
+			sourceTree = "<group>";
+		};
+		DF745F0B5918B082CB29AEEB = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.xml";
+			path = "Info.plist";
+			sourceTree = "<group>";
+		};
+		474008D5C9EE7C1A0AFDFA21 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.entitlements";
+			path = "Container.entitlements";
+			sourceTree = "<group>";
+		};
+		037332809F225ED4751A82C6 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.entitlements";
+			path = "Extension.entitlements";
+			sourceTree = "<group>";
+		};
+		6ED7EFE0FFDEE78D655E5AD6 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.xcconfig";
+			path = "Local.xcconfig";
+			sourceTree = "<group>";
+		};
+		8BCD5BC4CDFDF0918087C782 = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "HIJLAN Studio.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		7D47DE7E0202D59799F715BD = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = "HIJLAN Studio Extension.appex";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		69F8D45498D7E20DA99BB780 = {
+			isa = "PBXGroup";
+			children = (
+				"8919F66F0992DE2AC46E5935",
+				"D89D4825B7367B38D4824411",
+				"474008D5C9EE7C1A0AFDFA21",
+			);
+			path = "Container";
+			sourceTree = "<group>";
+		};
+		5659917F4B1EF45CAFEF7117 = {
+			isa = "PBXGroup";
+			children = (
+				"E27379664EC37C09C30E4EE4",
+				"1690F197F1FB7025BE48D5DC",
+				"3DC885B6533E659FE5D014C7",
+				"E2F7E7BB2DAA5E7E97A449F8",
+				"ADA3EB76091CB4B4D81515F2",
+				"7AC40D5B8BB085D5380E35FE",
+				"DF745F0B5918B082CB29AEEB",
+				"037332809F225ED4751A82C6",
+			);
+			path = "Extension";
+			sourceTree = "<group>";
+		};
+		AF6BE5A624E88917894AA842 = {
+			isa = "PBXGroup";
+			children = (
+				"29280D8C7E50E05361EE49C6",
+				"DD1EA528473B7829BAF42E05",
+				"B7FB1F5EAE4F54DB606B43EC",
+				"7D00C1A0EB430127D813FFD2",
+			);
+			path = "Resources";
+			sourceTree = "<group>";
+		};
+		FBDC4F23F93125BBEEAE800C = {
+			isa = "PBXGroup";
+			children = (
+				"8BCD5BC4CDFDF0918087C782",
+				"7D47DE7E0202D59799F715BD",
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		B28B7AF69320201D1CF206EB = {
+			isa = "PBXGroup";
+			children = (
+				"69F8D45498D7E20DA99BB780",
+				"5659917F4B1EF45CAFEF7117",
+				"AF6BE5A624E88917894AA842",
+				"6ED7EFE0FFDEE78D655E5AD6",
+				"FBDC4F23F93125BBEEAE800C",
+			);
+			sourceTree = "<group>";
+		};
+		B9B5F92256A79E1368613E23 = {
+			isa = "PBXBuildFile";
+			fileRef = "8919F66F0992DE2AC46E5935";
+		};
+		971ED9D05B25DB6C4D7680D4 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"B9B5F92256A79E1368613E23",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C64CA73CFC926DE43250CFE = {
+			isa = "PBXBuildFile";
+			fileRef = "E27379664EC37C09C30E4EE4";
+		};
+		D726482B61767A4405411FD3 = {
+			isa = "PBXBuildFile";
+			fileRef = "1690F197F1FB7025BE48D5DC";
+		};
+		C222D0D5877E3BC478403050 = {
+			isa = "PBXBuildFile";
+			fileRef = "3DC885B6533E659FE5D014C7";
+		};
+		DBC98D751E224D4296DEF698 = {
+			isa = "PBXBuildFile";
+			fileRef = "E2F7E7BB2DAA5E7E97A449F8";
+		};
+		8B26A1FF80CB11A396FB6BE4 = {
+			isa = "PBXBuildFile";
+			fileRef = "ADA3EB76091CB4B4D81515F2";
+		};
+		A5BA2648C2885301CD89B236 = {
+			isa = "PBXBuildFile";
+			fileRef = "7AC40D5B8BB085D5380E35FE";
+		};
+		2BB2C2209E42957EBC54035A = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"4C64CA73CFC926DE43250CFE",
+				"D726482B61767A4405411FD3",
+				"C222D0D5877E3BC478403050",
+				"DBC98D751E224D4296DEF698",
+				"8B26A1FF80CB11A396FB6BE4",
+				"A5BA2648C2885301CD89B236",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		364863F9F2E558B0F50473FC = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		319216BE8F4AAF4AB1A3A066 = {
+			isa = "PBXBuildFile";
+			fileRef = "29280D8C7E50E05361EE49C6";
+		};
+		CF7EBC4A62E39CB9EAFD965D = {
+			isa = "PBXBuildFile";
+			fileRef = "DD1EA528473B7829BAF42E05";
+		};
+		45F2204840A2BCC2F1F99C0A = {
+			isa = "PBXBuildFile";
+			fileRef = "B7FB1F5EAE4F54DB606B43EC";
+		};
+		430196CD1199F3A6B1643A83 = {
+			isa = "PBXBuildFile";
+			fileRef = "7D00C1A0EB430127D813FFD2";
+		};
+		0C4FB0C2FF101B472A9DB6AA = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"319216BE8F4AAF4AB1A3A066",
+				"CF7EBC4A62E39CB9EAFD965D",
+				"45F2204840A2BCC2F1F99C0A",
+				"430196CD1199F3A6B1643A83",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		616BB68755919873F7FB3C27 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A056CE631B237453968F41C3 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C74A15EC4884808A9B7A3491 = {
+			isa = "PBXBuildFile";
+			fileRef = "7D47DE7E0202D59799F715BD";
+			settings = {
+				ATTRIBUTES = (
+					"RemoveHeadersOnCopy",
+				);
+			};
+		};
+		CFFF27C96089B93150F3553B = {
+			isa = "PBXCopyFilesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"C74A15EC4884808A9B7A3491",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed App Extensions";
+		};
+		D799BAE6088A90139B415FCC = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "98F54143AB4E86B28C3AFEE0";
+			proxyType = 1;
+			remoteGlobalIDString = "8E6C09ABE01B7B9B5D311542";
+			remoteInfo = "HIJLAN Studio Extension";
+		};
+		E9FAD0C6CD43534327C0AF90 = {
+			isa = "PBXTargetDependency";
+			target = "8E6C09ABE01B7B9B5D311542";
+			targetProxy = "D799BAE6088A90139B415FCC";
+		};
+		89E1FD6268CC0F221A2BE178 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = "13.0";
+				SDKROOT = "macosx";
+				SWIFT_VERSION = "5.0";
+				CODE_SIGN_STYLE = "Automatic";
+				CLANG_ENABLE_MODULES = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = "Debug";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		E6DE6C99132752C914FEF632 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = "13.0";
+				SDKROOT = "macosx";
+				SWIFT_VERSION = "5.0";
+				CODE_SIGN_STYLE = "Automatic";
+				CLANG_ENABLE_MODULES = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = "Release";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		65F43380A7FDA05CA228D639 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"89E1FD6268CC0F221A2BE178",
+				"E6DE6C99132752C914FEF632",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		E9B2E96ABC5F6856F2BE79CF = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "HIJLAN Studio";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.hijlan.studio";
+				INFOPLIST_FILE = "Container/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "Container/Container.entitlements";
+				GENERATE_INFOPLIST_FILE = "NO";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				ENABLE_APP_SANDBOX = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = "Debug";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		5A8C91857F674E16E2724F47 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "HIJLAN Studio";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.hijlan.studio";
+				INFOPLIST_FILE = "Container/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "Container/Container.entitlements";
+				GENERATE_INFOPLIST_FILE = "NO";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				ENABLE_APP_SANDBOX = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = "Release";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		5333CCA39857637925FB3D0C = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"E9B2E96ABC5F6856F2BE79CF",
+				"5A8C91857F674E16E2724F47",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		72893883F3192A7AD4510527 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "HIJLAN Studio Extension";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.hijlan.studio.workflow";
+				INFOPLIST_FILE = "Extension/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "Extension/Extension.entitlements";
+				GENERATE_INFOPLIST_FILE = "NO";
+				SKIP_INSTALL = "YES";
+				ENABLE_APP_SANDBOX = "YES";
+				APPLICATION_EXTENSION_API_ONLY = "YES";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_FRAMEWORK_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(HIJLAN_SDK_LINK_FLAGS)",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = "Debug";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		E960CA4A67986CF3C1F1522E = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "HIJLAN Studio Extension";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.hijlan.studio.workflow";
+				INFOPLIST_FILE = "Extension/Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "Extension/Extension.entitlements";
+				GENERATE_INFOPLIST_FILE = "NO";
+				SKIP_INSTALL = "YES";
+				ENABLE_APP_SANDBOX = "YES";
+				APPLICATION_EXTENSION_API_ONLY = "YES";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(HIJLAN_SDK_FRAMEWORK_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(HIJLAN_SDK_LINK_FLAGS)",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = "Release";
+			baseConfigurationReference = "6ED7EFE0FFDEE78D655E5AD6";
+		};
+		44F0FF31AF990F390BC18FFC = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"72893883F3192A7AD4510527",
+				"E960CA4A67986CF3C1F1522E",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		C13732C8E715C9BEE4FA51C9 = {
+			isa = "PBXNativeTarget";
+			buildConfigurationList = "5333CCA39857637925FB3D0C";
+			buildPhases = (
+				"971ED9D05B25DB6C4D7680D4",
+				"616BB68755919873F7FB3C27",
+				"364863F9F2E558B0F50473FC",
+				"CFFF27C96089B93150F3553B",
+			);
+			buildRules = (
+			);
+			dependencies = (
+				"E9FAD0C6CD43534327C0AF90",
+			);
+			name = "HIJLAN Studio";
+			productName = "HIJLAN Studio";
+			productReference = "8BCD5BC4CDFDF0918087C782";
+			productType = "com.apple.product-type.application";
+		};
+		8E6C09ABE01B7B9B5D311542 = {
+			isa = "PBXNativeTarget";
+			buildConfigurationList = "44F0FF31AF990F390BC18FFC";
+			buildPhases = (
+				"2BB2C2209E42957EBC54035A",
+				"A056CE631B237453968F41C3",
+				"0C4FB0C2FF101B472A9DB6AA",
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "HIJLAN Studio Extension";
+			productName = "HIJLAN Studio Extension";
+			productReference = "7D47DE7E0202D59799F715BD";
+			productType = "com.apple.product-type.app-extension";
+		};
+		98F54143AB4E86B28C3AFEE0 = {
+			isa = "PBXProject";
+			attributes = {
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = "65F43380A7FDA05CA228D639";
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "en";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"en",
+				"Base",
+			);
+			mainGroup = "B28B7AF69320201D1CF206EB";
+			productRefGroup = "FBDC4F23F93125BBEEAE800C";
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				"C13732C8E715C9BEE4FA51C9",
+				"8E6C09ABE01B7B9B5D311542",
+			);
+		};
+	};
+	rootObject = "98F54143AB4E86B28C3AFEE0";
+}

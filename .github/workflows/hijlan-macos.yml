@@ -1,0 +1,49 @@
+name: HIJLAN Studio — macOS Extension DMG
+on:
+  push:
+    branches: [hijlan-workflow-extension]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hijlan-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout HIJLAN extension branch
+        uses: actions/checkout@v4
+      - name: Engine and UI bridge tests
+        run: bash Tests/run.sh
+      - name: Xcode project and native source checks
+        shell: bash
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project "HIJLAN Studio.xcodeproj"
+          for f in Container/Info.plist Extension/Info.plist Container/Container.entitlements Extension/Extension.entitlements; do plutil -lint "$f"; done
+          xcrun swiftc -swift-version 5 -parse-as-library -typecheck Extension/MediaInspector.swift Extension/AudioScanJob.swift Extension/LocalVoice.swift Extension/FileTranscriber.swift Extension/DraftDragView.swift
+          xcrun swiftc -swift-version 5 -parse-as-library -typecheck Container/App.swift
+      - name: Check for Apple's Workflow Extension SDK
+        id: sdk
+        shell: bash
+        run: |
+          if ! path="$(bash Tools/find_sdk.sh)"; then
+            echo "::error::Apple's official Final Cut Pro Workflow Extension SDK is not installed on this runner. The real extension cannot be compiled without the SDK. No substitute DMG will be produced."
+            echo "### Blocked: Apple Workflow Extension SDK required" >> "$GITHUB_STEP_SUMMARY"
+            echo "Install the official Apple SDK on an authorized Mac runner and run the workflow again. No credentials or SDK binaries belong in this public repository." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "HIJLAN_SDK_FRAMEWORK_DIR=$path" >> "$GITHUB_ENV"
+      - name: Compile and package universal test DMG
+        run: bash Tools/build_dmg.sh
+      - name: Upload verified developer test DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: HIJLAN-Studio-0.2-Universal-TEST
+          path: |
+            build-ci/HIJLAN-Studio-0.2-Universal-TEST.dmg
+            build-ci/HIJLAN-Studio-0.2-Universal-TEST.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7

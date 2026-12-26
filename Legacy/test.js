@@ -1,0 +1,11 @@
+const plan=require('./engine'),assert=require('assert');
+const f={name:'A&B',url:'file:///a.mp4',n:25,d:1,w:640,h:360,frames:200,audio:0};
+let o={head:5,tail:0,fixed:75,speed:100,ranges:''};
+let x=plan(Array(10).fill(f),o);
+assert.equal(x.seconds,30);assert.equal(x.items[9].offset,675);assert(x.xml.includes('A&amp;B'));
+assert.throws(()=>plan([f],{...o,fixed:196}));
+let r=plan([f],{...o,speed:60,flow:true});
+assert(r.xml.includes('optical-flow'));assert(r.xml.includes('5000/2500s'));
+assert.equal(plan([f],{...o,fixed:0,head:0,ranges:'00:00:01:00 - 00:00:03:00\n00:00:04:00 - 00:00:07:00'}).seconds,5);
+assert.throws(()=>plan([f],{...o,ranges:'00:00:00:25 - 00:00:01:00'}));
+console.log("OK");if(process.argv[2])require('fs').writeFileSync(process.argv[2],x.xml);
