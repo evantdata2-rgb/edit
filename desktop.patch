@@ -3649,7 +3649,50 @@
                  let shown = shown_bin_of(app, panel);
 --- a/crates/ui-egui/src/panels/sequence_settings.rs
 +++ b/crates/ui-egui/src/panels/sequence_settings.rs
-@@ -270,7 +270,10 @@
+@@ -65,8 +65,31 @@
+     hlg_sdr: String,
+ }
+ 
++const PROJECT_SIZES: &[(&str, &str, u32, u32)] = &[
++    ("hd", "HD", 1280, 720),
++    ("fullhd", "Horizontal HD", 1920, 1080),
++    ("uhd", "Horizontal 4K", 3840, 2160),
++    ("cinema", "Cinema 4K", 4096, 2160),
++    ("portrait", "Vertical HD", 1080, 1920),
++    ("portrait4k", "Vertical 4K", 2160, 3840),
++    ("square", "Square", 1080, 1080),
++    ("social", "Portrait 4:5", 1080, 1350),
++    ("wide", "Cinematic", 3840, 1608),
++    ("uhd8", "Horizontal 8K", 7680, 4320),
++];
++
++fn project_size(fields: &DialogFields, cur: &SequenceSettings) -> (u32, u32) {
++    let key = fields.text("projectPreset").unwrap_or("custom");
++    if let Some(&(_, _, w, h)) = PROJECT_SIZES.iter().find(|entry| entry.0 == key) {
++        return (w, h);
++    }
++    (fields.int("width").unwrap_or(i64::from(cur.width)).max(0) as u32,
++     fields.int("height").unwrap_or(i64::from(cur.height)).max(0) as u32)
++}
++
+ impl SettingsValues {
+     fn from_fields(f: &DialogFields, cur: &SequenceSettings, bin: Option<u64>) -> Self {
++        let (width, height) = project_size(f, cur);
+         let rate = parse_rate(f.text("timebase").unwrap_or(""), cur.frame_rate);
+         let video = f.text("videoDisplay").unwrap_or("tc");
+         let display = match video {
+@@ -82,8 +105,8 @@
+             audio_tracks: f.int("tracks.audio").unwrap_or(3).max(0) as u32,
+             fps_num: rate.num,
+             fps_den: rate.den,
+-            width: f.int("width").unwrap_or(i64::from(cur.width)).max(0) as u32,
+-            height: f.int("height").unwrap_or(i64::from(cur.height)).max(0) as u32,
++            width,
++            height,
+             scale_motion: f.bool("scaleMotion").unwrap_or(true),
+             drop_frame: match video {
+                 "df" => true,
+@@ -270,7 +293,10 @@
              d.preserve_drop_frame = false;
          }
          let result = if self.new_sequence {
@@ -3661,6 +3704,94 @@
              // the settings `file.newSequence` has no parameter for go on the new sequence in the
              // same undo step: one Undo takes the whole New Sequence back
              app.session.edit_group("New Sequence", |session| {
+@@ -310,6 +336,7 @@
+         },
+     );
+     let audio_samples = app.session.project.settings.audio_display_samples;
++    let studio = new_sequence && app.ui.workspace == crate::dock::STUDIO_WORKSPACE;
+     let build_cur = cur.clone();
+     let form = HostedParamDialog::command(ctx, "sequenceSettings", fields, move |fields| {
+         let r = parse_rate(fields.text("timebase").unwrap_or(""), build_cur.frame_rate);
+@@ -317,15 +344,14 @@
+         formats
+             .extend([TimeDisplay::Feet16, TimeDisplay::Feet35, TimeDisplay::Frames].into_iter().map(|d| (d.id().to_string(), t(d.label()).to_string().into())));
+         let fixed = |key, label, value: String| Param::read_only_text(key, label, value).disabled().tooltip(t(NOT_YET).to_string());
+-        let width = fields.int("width").unwrap_or(i64::from(build_cur.width)).max(0) as u32;
+-        let height = fields.int("height").unwrap_or(i64::from(build_cur.height)).max(0) as u32;
++        let (width, height) = project_size(fields, &build_cur);
+         let channels = match fields.text("channelFormat").unwrap_or(mix_name(build_cur.audio_master)) {
+             "Mono" => "1",
+             "5.1" => "6",
+             "Adaptive" => "—",
+             _ => "2",
+         };
+-        let general = vec![
++        let mut general = vec![
+             Param::new("name", tl!("Sequence Name"), ParamKind::text("")),
+             fixed("editingMode", tl!("Editing Mode"), tl!("Custom").into()),
+             Param::new(
+@@ -374,8 +400,20 @@
+             Param::new("linearColor", tl!("Composite in Linear Color"), ParamKind::bool(true)).disabled().tooltip(t(LINEAR).to_string()),
+             Param::section_end("previewsEnd"),
+         ];
++        if studio {
++            let sizes = std::iter::once(("custom".to_string(), "Custom".to_string().into()))
++                .chain(PROJECT_SIZES.iter().map(|&(key, label, w, h)| {
++                    (key.to_string(), format!("{label}  {w} × {h}").into())
++                })).collect();
++            general[0] = Param::new("name", tl!("Project Name"), ParamKind::text(""));
++            general[1] = Param::new("projectPreset", tl!("Video Format"), ParamKind::choice(sizes, Some("custom".into())));
++            if fields.text("projectPreset").is_some_and(|key| PROJECT_SIZES.iter().any(|e| e.0 == key)) {
++                // Width, horizontal label, height and vertical label become one summary.
++                general.splice(4..8, [Param::content_line("presetSize", format!("{width} × {height}"))]);
++            }
++        }
+         let mut tabs = vec![ParamTab::new(tl!("General"), general).key("general")];
+-        if new_sequence {
++        if new_sequence && !studio {
+             tabs.push(
+                 ParamTab::new(
+                     tl!("Tracks"),
+@@ -386,7 +424,7 @@
+                 )
+                 .key("tracks"),
+             );
+-        } else {
++        } else if !new_sequence {
+             tabs.push(
+                 ParamTab::new(
+                     tl!("Color Management"),
+@@ -430,7 +468,7 @@
+                 .read_only(None),
+             );
+         }
+-        ParamDialog::command("sequenceSettings", if new_sequence { tl!("New Sequence") } else { tl!("Sequence Settings") }, Vec::<Param>::new())
++        ParamDialog::command("sequenceSettings", if studio { tl!("New Project") } else if new_sequence { tl!("New Sequence") } else { tl!("Sequence Settings") }, Vec::<Param>::new())
+             // Reserve space for the aspect ratio as a partial dimension changes it from
+             // a short ratio to a decimal. Keep the fields and footer still during typing.
+             .shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(560)))
+@@ -485,6 +523,21 @@
+         assert_eq!(display_width(u32::MAX, 1, (8, 1)), u32::MAX);
+         assert_eq!(display_width(1440, 1080, (0, 0)), 1440);
+     }
++    #[test]
++    fn studio_size_survives_submission_and_restores_custom_values() {
++        let cur = SequenceSettings::default();
++        let mut f = DialogFields::new();
++        f.set("width", 1280_i64);
++        f.set("height", 720_i64);
++        for &(key, _, w, h) in PROJECT_SIZES {
++            f.set("projectPreset", key);
++            let (p, _) = new_sequence_params(&SettingsValues::from_fields(&f, &cur, None));
++            assert_eq!((p["width"].as_u64(), p["height"].as_u64()), (Some(w.into()), Some(h.into())));
++        }
++        f.set("projectPreset", "custom");
++        assert_eq!(project_size(&f, &cur), (1280, 720));
++    }
++
+     #[test]
+     fn new_sequence_sends_its_settings_to_the_command() {
+         let cur = SequenceSettings::default();
 --- a/crates/ui-egui/src/panels/timeline/edits.rs
 +++ b/crates/ui-egui/src/panels/timeline/edits.rs
 @@ -197,7 +197,7 @@
