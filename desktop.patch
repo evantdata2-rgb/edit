@@ -1530,7 +1530,7 @@
                  let caps = if clips_and_captions_selected(s, p) { s.state.caption_selection.clone() } else { Default::default() };
                  s.edit_sequence("Ripple Delete", |q, _, st| {
                      let spans = edit::ripple_delete_items(q, &sel)?;
-@@ -2970,6 +3020,65 @@
+@@ -2970,6 +3020,75 @@
              close_gap(s, tr, t)?;
              Ok(Value::Null)
          }),
@@ -1591,12 +1591,22 @@
 +                Ok(json!({"clips":s.state.selection.iter().map(|c| c.0).collect::<Vec<_>>()}))
 +            })
 +        }),
++        cmd!("sequence.flowSlide", "Move Connected Clip", [], None, r#"{"clip":id,"time":ticks}"#, has_seq, |s,p| {
++            let clip = clip_p(p, "clip").ok_or_else(|| bad("sequence.flowSlide", "missing clip"))?;
++            let start = p.get("time").and_then(Value::as_i64).map(Tick)
++                .ok_or_else(|| bad("sequence.flowSlide", "missing time"))?;
++            if !crate::flow::active(s) { return Err(bad("sequence.flowSlide", "magnetic mode required")); }
++            s.edit_sequence("Move Connected Clip", |q,ctx,_| {
++                edit::flow::slide_attachments(q,&[(clip,start)],ctx.next_id)?;
++                Ok(json!({"clip":clip.0, "time":start.0}))
++            })
++        }),
 +        cmd!("sequence.flowReorder", "Reorder Storyline", [], None, r#"{"clips":[],"before":null}"#, has_seq, crate::flow::reorder),
 +        cmd!("sequence.flowPack", "Pack Primary Lane", ["Sequence"], None, "{}", has_seq, |s, _| crate::flow::pack(s)),
          cmd!("sequence.snap", "Snap in Timeline", ["Sequence"], Some("S"), r#"{"on":bool?}"#, always, |s, p| {
              s.state.snapping = bool_p(p, "on").unwrap_or(!s.state.snapping);
              Ok(json!({"snapping": s.state.snapping}))
-@@ -3489,6 +3598,20 @@
+@@ -3489,6 +3608,20 @@
              let v = crate::clip_ops::source_view(s, item).ok_or_else(|| bad("source.inspect", "the source item is gone"))?;
              Ok(v.to_json(s.state.source_playhead))
          }),
@@ -1617,7 +1627,7 @@
          cmd!("source.insert", "Insert", ["Clip"], Some(","), r#"{"matchSequence":bool=false}"#, has_source, |s, p| {
              let item = s.state.source_item;
              edit_matching_sequence(s, p, item, "Insert", |s| edit_at_source(s, true))
-@@ -3595,6 +3718,9 @@
+@@ -3595,6 +3728,9 @@
                      .or_else(|| p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f)))
                      .unwrap_or_default();
                  let clips = with_links_p(s, p, c);
@@ -1627,7 +1637,7 @@
                  // a ripple trim's step records the ripple id, whichever command runs it
                  let outer = s.command_origin.clone();
                  if mode == TrimMode::Ripple {
-@@ -4981,8 +5107,11 @@
+@@ -4981,8 +5117,11 @@
              }
          }
      }
@@ -1639,7 +1649,7 @@
  }
  
  /// Timeline clips (track kind, track index, item) and the sequence markers that go with them.
-@@ -4992,6 +5121,7 @@
+@@ -4992,6 +5131,7 @@
      st.clipboard = clips;
      st.clipboard_markers = markers;
      st.clipboard_transitions.clear();
@@ -1647,7 +1657,7 @@
      st.caption_clipboard.clear();
      st.clipboard_copies += 1;
      st.attribute_choice = None;
-@@ -5062,6 +5192,7 @@
+@@ -5062,6 +5202,7 @@
      let clip = s.state.clipboard.clone();
      let markers = if s.state.copy_paste_sequence_markers { s.state.clipboard_markers.clone() } else { Vec::new() };
      let transitions = s.state.clipboard_transitions.clone();
@@ -1655,7 +1665,7 @@
      let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
          let mut placements = Vec::new();
          let mut links = std::collections::HashMap::new();
-@@ -5084,8 +5215,28 @@
+@@ -5084,8 +5225,28 @@
              }
              placements.push((t.id, it));
          }
@@ -1686,7 +1696,7 @@
          // the copied transitions go onto the pasted clips, on the track those clips landed on
          for (_, _, x) in &transitions {
              let from = x.from.and_then(|c| new_ids.get(&c).copied());
-@@ -5096,14 +5247,14 @@
+@@ -5096,14 +5257,14 @@
                  continue;
              }
              let Some(t) = q.track_mut(track) else { continue };
@@ -3500,7 +3510,7 @@
              }
              let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
              // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
-@@ -207,6 +213,124 @@
+@@ -207,6 +213,138 @@
      // The bar only reports its Close button. The close goes the way of File ▸ Exit, so unsaved changes ask first (#5683).
      if bar.close_requested {
          ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -3519,7 +3529,21 @@
 +    ui.painter().rect_filled(shelf, 0.0, egui::Color32::from_rgb(30,33,39));
 +    child.horizontal(|ui| {
 +        if editing { studio_tools(app,ui); return; }
-+        for (label,cmd) in [("Import Media","file.import"),("Inspector","window.panel.Properties"),("Export","file.exportMedia")] {
++        let jobs = crate::jobs::job_views(app);
++        let running = jobs.iter().filter(|v| matches!(&v.phase,crate::jobs::JobPhase::Running)).count();
++        ui.menu_button(format!("Tasks  {running}"), |ui| {
++            if jobs.is_empty() { ui.label("No background tasks"); }
++            for job in &jobs {
++                ui.label(&job.label);
++                if let Some(f)=job.fraction { ui.add(egui::ProgressBar::new(f).show_percentage()); }
++                ui.small(&job.detail);
++            }
++            if ui.button("Open Progress").clicked() {
++                if let Err(e)=crate::menus::invoke(app,ui.ctx(),"window.panel.Progress",serde_json::json!({})) {app.ui.status=e;}
++                ui.close();
++            }
++        });
++        for (label,cmd) in [("Import Media","file.import"),("Inspector","window.panel.Properties"),("Share…","file.exportMedia")] {
 +            if cmd == "window.panel.Properties" {
 +                if body.width() > 700.0 {
 +                    let title = app.session.state.active_sequence.and_then(|id| app.session.project.items.get(&id))
@@ -3589,7 +3613,7 @@
 +        }
 +        if command == "sequence.flowMode" {
 +            response.context_menu(|ui| {
-+                ui.checkbox(&mut app.tl.show_track_controls, "Show track controls");
++                ui.checkbox(&mut app.tl.show_track_controls, "Use classic timeline for detailed controls");
 +                ui.checkbox(&mut app.tl.motion_off, "Disable motion");
 +            });
 +        }
@@ -3684,9 +3708,94 @@
          let prepared = prepare_picture(app, &ctx, which, &mv, &request);
          picture_canvas(app, ui, PicturePass { area: video_area, which, mv: &mv, frame: frame_size, texture: prepared.shown, reference: false, cinema, name });
      }
+--- a/crates/ui-egui/src/panels/new_project.rs
++++ b/crates/ui-egui/src/panels/new_project.rs
+@@ -136,13 +136,14 @@
+     let can_browse = files.is_some_and(|files| files.can_pick());
+     let folder = if folders { start_folder(app) } else { String::new() };
+     let suggested = suggestion(&*app.session.services, &folder);
++    let studio = app.ui.workspace == crate::dock::STUDIO_WORKSPACE;
+     let owner = NewProject { folders, suggested: suggested.clone(), location: folder.clone(), asked: None };
+     let form = HostedParamDialog::new(ctx, "newProject", DialogFields::new(), move |fields| {
+-        let mut rows = vec![Param::new("name", tl!("Project Name"), ParamKind::text(suggested.clone())).select_on_focus()];
++        let mut rows = vec![Param::new("name", if studio { tl!("Library Name") } else { tl!("Project Name") }, ParamKind::text(suggested.clone())).select_on_focus()];
+         if folders {
+             rows.push(Param::new("location", tl!("Location"), ParamKind::text(folder.clone())).browse(PathKind::Folder).browse_enabled(can_browse));
+         }
+-        ParamDialog::new("newProject", tl!("New Project"), rows)
++        ParamDialog::new("newProject", if studio { tl!("Create Library") } else { tl!("New Project") }, rows)
+             .ok_label(tl!("Create").into())
+             .ok_key("create")
+             .opens_on_field(true)
 --- a/crates/ui-egui/src/panels/project.rs
 +++ b/crates/ui-egui/src/panels/project.rs
-@@ -1110,7 +1110,8 @@
+@@ -740,11 +740,65 @@
+     }
+ }
+ 
++fn studio_library(app:&mut FilmcraftApp, ui:&mut egui::Ui) {
++    let snapshot = app.session.project.clone();
++    let root = &snapshot.root;
++    let current = shown_bin_of(app,Panel::Main);
++    let label = root.find_bin(current).filter(|b| b.id!=root.id).map(|b| b.name.as_str()).unwrap_or("All media");
++    let mut change = None;
++    let mut command = None;
++    let mut create = false;
++    ui.horizontal_wrapped(|ui| {
++        ui.menu_button(format!("Library  ▾  {}",snapshot.name.chars().take(20).collect::<String>()),|ui| {
++            for (title,cmd) in [("Create Library…","file.newProject"),("Open Library…","file.open"),("Save Library","file.save")] {
++                if ui.button(title).clicked() { command=Some(cmd); ui.close(); }
++            }
++        });
++        ui.menu_button(format!("Event  ▾  {}",label.chars().take(18).collect::<String>()),|ui| {
++            if ui.button("All media").clicked() { change=Some(None); ui.close(); }
++            for child in &root.children {
++                if let filmcraft_project::BinEntry::Bin(bin)=child
++                    && ui.button(&bin.name).clicked()
++                { change=Some(Some(bin.id.0)); ui.close(); }
++            }
++            ui.separator();
++            if ui.button("+ Create Event").clicked() { create=true; ui.close(); }
++        });
++        if ui.button("+ Project").clicked() { command=Some("file.newSequence"); }
++        if ui.button("Import…").clicked() { command=Some("file.import"); }
++    });
++    if create {
++        let mut n = 1usize;
++        let name = loop {
++            let candidate = format!("Event {n:02}");
++            if !root.children.iter().any(|e| matches!(e,filmcraft_project::BinEntry::Bin(b) if b.name==candidate)) { break candidate; }
++            n += 1;
++        };
++        match app.session.execute("file.newBin",serde_json::json!({"name":name})) {
++            Ok(v) => change=Some(v["bin"].as_u64()),
++            Err(e) => app.ui.status=e.to_string(),
++        }
++    }
++    if let Some(bin)=change {
++        navigate(app,Panel::Main,bin);
++        app.ui.project_panel.active_tab=None;
++    }
++    if let Some(cmd)=command {
++        let params = if cmd=="file.newSequence" && current!=root.id {
++            serde_json::json!({"bin":current.0})
++        } else { serde_json::json!({}) };
++        if let Err(e)=crate::menus::invoke(app,ui.ctx(),cmd,params) { app.ui.status=e; }
++    }
++}
++
+ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Panel) {
+     let panel = match panel {
+         Panel::Main => tab_strip(app, ui),
+         bin => bin,
+     };
++    if panel == Panel::Main && app.ui.workspace == crate::dock::STUDIO_WORKSPACE {
++        studio_library(app,ui);
++    }
+     show_body(app, ui, panel);
+ }
+ 
+@@ -1110,7 +1164,8 @@
              },
              BinEvent::FooterDrop { action: NEW_ITEM, keys, .. } => {
                  let items: Vec<u64> = keys.iter().filter_map(|k| if let ProjectKey::Item(i) = k { Some(*i) } else { None }).collect();
@@ -3819,7 +3928,17 @@
              // Reserve space for the aspect ratio as a partial dimension changes it from
              // a short ratio to a decimal. Keep the fields and footer still during typing.
              .shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(560)))
-@@ -485,6 +523,21 @@
+@@ -451,7 +489,8 @@
+ }
+ /// Open the new sequence form in the selected bin.
+ pub fn open_new(app: &mut FilmcraftApp, ctx: &egui::Context, bin: Option<Option<u64>>) {
+-    let name = format!("Sequence {:02}", app.session.project.sequences().count() + 1);
++    let prefix = if app.ui.workspace == crate::dock::STUDIO_WORKSPACE { "Project" } else { "Sequence" };
++    let name = format!("{prefix} {:02}", app.session.project.sequences().count() + 1);
+     let bin = bin.unwrap_or_else(|| crate::panels::project::shown_bin(app));
+     make_form(app, ctx, SequenceSettings::default(), name, bin, true)
+ }
+@@ -485,6 +524,21 @@
          assert_eq!(display_width(u32::MAX, 1, (8, 1)), u32::MAX);
          assert_eq!(display_width(1440, 1080, (0, 0)), 1440);
      }
@@ -3841,8 +3960,37 @@
      #[test]
      fn new_sequence_sends_its_settings_to_the_command() {
          let cur = SequenceSettings::default();
+--- a/crates/ui-egui/src/panels/timeline/clips.rs
++++ b/crates/ui-egui/src/panels/timeline/clips.rs
+@@ -74,7 +74,7 @@
+ 
+     /// Notes that this pass shows tile `key`, and gives its texture once a pump has uploaded it. A tile no pump has
+     /// seen yet asks for another pass, so the pump can fetch it.
+-    fn want(&self, ctx: &egui::Context, key: ThumbKey) -> Option<egui::TextureId> {
++    pub(super) fn want(&self, ctx: &egui::Context, key: ThumbKey) -> Option<egui::TextureId> {
+         if self.seen.borrow_mut().insert(key) {
+             self.wanted.borrow_mut().push(key);
+         }
+@@ -243,7 +243,7 @@
+ }
+ 
+ /// The picture a tile of clip `it` shows: a multi-camera clip shows its angle's clip, as (item, media time).
+-fn tile_frame(app: &FilmcraftApp, it: &TrackItem, rate: filmcraft_time::FrameRate, offset: Tick) -> (ItemId, Tick) {
++pub(super) fn tile_frame(app: &FilmcraftApp, it: &TrackItem, rate: filmcraft_time::FrameRate, offset: Tick) -> (ItemId, Tick) {
+     let at = rate.snap(it.source_time_at(it.start + offset));
+     app.session
+         .project
 --- a/crates/ui-egui/src/panels/timeline/drops.rs
 +++ b/crates/ui-egui/src/panels/timeline/drops.rs
+@@ -579,7 +579,7 @@
+ /// Media Browser files as items, in the order they were dragged: a file already in the project as
+ /// its item, the others imported first. A file that does not import is left out; an import its path
+ /// does not lead back to still goes in, after the rest.
+-fn browser_items(app: &mut FilmcraftApp, ctx: &egui::Context, paths: &[String]) -> Vec<ItemId> {
++pub(super) fn browser_items(app: &mut FilmcraftApp, ctx: &egui::Context, paths: &[String]) -> Vec<ItemId> {
+     let known = |app: &FilmcraftApp, path: &String| filmcraft_engine::media_browser::item_for_path(&app.session, path.as_str());
+     let fresh: Vec<String> = paths.iter().filter(|p| known(app, p).is_none()).cloned().collect();
+     let imported = if fresh.is_empty() { Vec::new() } else { app.import_paths(ctx, fresh) };
 @@ -668,7 +668,8 @@
      match drop {
          EmptyDrop::Items(items) => {
@@ -3888,6 +4036,238 @@
          }
          ClipEdit::Trim { clip, edge, kind, delta, linked, .. } => {
              if *delta == Tick::ZERO {
+--- /dev/null
++++ b/crates/ui-egui/src/panels/timeline/magnetic.rs
+@@ -0,0 +1,229 @@
++//! Studio's canvas. Vertical position is a transient result of overlap, never
++//! an edit target. All edits use clip ids and project time.
++use super::{clips, drops};
++use crate::{FilmcraftApp, drag::DragPayload, state::Tool};
++use craft::ui::runtime::drag::{DropZone, OsFiles, zone_target};
++use egui::{Align2, Color32 as Ink, FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
++use filmcraft_project::{ClipId, ItemId, Sequence, TrackItem};
++use filmcraft_time::{Tick, TICKS_PER_SECOND};
++use serde_json::{Value,json};
++use std::collections::HashMap;
++
++#[derive(Default)]
++pub(super) struct View {
++    owner: Option<ItemId>,
++    scale: f32,
++    offset: f32,
++    vertical: f32,
++    drag: Option<(ClipId, i8, f32)>,
++}
++
++fn depth(ends: &mut Vec<Tick>, start: Tick, end: Tick) -> usize {
++    let n = ends.iter().position(|&t| t <= start).unwrap_or(ends.len());
++    if n == ends.len() { ends.push(end); } else { ends[n] = end; }
++    n + 1
++}
++
++fn send(app: &mut FilmcraftApp, name: &str, args: Value) {
++    if let Err(e) = app.session.execute(name, args) { app.ui.status = e.to_string(); }
++}
++
++fn paint_media(app: &FilmcraftApp, ui: &Ui, q: &Sequence, c: &TrackItem, r: Rect, audio: bool) {
++    let visible = r.intersect(ui.clip_rect());
++    if visible.width() <= 1.0 || visible.height() <= 1.0 { return; }
++    let painter = ui.painter().with_clip_rect(visible);
++    let offset = |x:f32| Tick((c.duration.0 as f64 * ((x-r.left())/r.width()).clamp(0.0,1.0) as f64) as i64);
++    if audio {
++        if !app.ui.timeline.show_waveforms { return; }
++        if let Some(data) = app.tl.peaks.request(app, Some(ui.ctx()), c.item, c.audio_stream) {
++            let index = |x| (c.source_time_at(c.start + offset(x)).seconds()*187.5) as usize;
++            for px in (visible.left() as i32..visible.right() as i32).step_by(2) {
++                let x = px as f32;
++                let (a,b) = (index(x),index(x+2.0));
++                let low = a.min(b).min(data.len());
++                let high = a.max(b).saturating_add(1).min(data.len());
++                let peak = data[low..high].iter().fold(0f32, |v,(l,h)| v.max(l.abs()).max(h.abs()));
++                let h = (peak*1.6).min(1.0)*r.height()*0.48;
++                painter.line_segment([pos2(x,r.center().y-h),pos2(x,r.center().y+h)],Stroke::new(1.5,Ink::from_rgb(108,222,176)));
++            }
++        }
++    } else {
++        let w = (r.height()*1.78).max(10.0);
++        let first = ((visible.left()-r.left())/w).floor() as usize;
++        let count = (visible.width()/w).ceil() as usize+2;
++        for n in first..first+count {
++            let x = r.left()+n as f32*w;
++            if x >= visible.right() { break; }
++            let (item,time) = clips::tile_frame(app,c,q.settings.frame_rate,offset(x));
++            if let Some(tex) = app.tl.thumbs.want(ui.ctx(),(item,time,160)) {
++                painter.image(tex,Rect::from_min_size(pos2(x,r.top()),vec2(w,r.height())),
++                    Rect::from_min_max(pos2(0.0,0.0),pos2(1.0,1.0)),Ink::WHITE);
++            }
++        }
++    }
++}
++
++pub(super) fn show(app: &mut FilmcraftApp, ui: &mut Ui, rect: Rect, id: ItemId, q: &Sequence) {
++    let Some(story) = q.flow.story.as_ref() else { return };
++    if rect.width()<10.0 || rect.height()<28.0 { return; }
++    let ctx = ui.ctx().clone();
++    let mut view = std::mem::take(&mut app.tl.canvas);
++    let duration = (q.output_end().seconds() as f32).max(1.0);
++    if view.owner != Some(id) || app.ui.timeline.fit_requested {
++        view = View {owner:Some(id),scale:((rect.width()-12.0)/duration).clamp(0.001,240.0),..Default::default()};
++        app.ui.timeline.fit_requested = false;
++    }
++    let pointer = ctx.input(|i| i.pointer.hover_pos());
++    let hover = pointer.filter(|pt| rect.contains(*pt) && ui.rect_contains_pointer(rect));
++    if let Some(pt) = hover {
++        let (scroll,zoom,shift) = ctx.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.shift));
++        let pivot = pt.x-rect.left();
++        let sec = (view.offset+pivot)/view.scale;
++        view.scale = (view.scale*zoom).clamp(0.001,4000.0);
++        view.offset = sec*view.scale-pivot-scroll.x;
++        if shift { view.offset -= scroll.y; } else { view.vertical += scroll.y; }
++    }
++    let play = app.session.playhead().seconds() as f32*view.scale;
++    if app.playback.playing && app.ui.timeline.follow && !(view.offset..view.offset+rect.width()).contains(&play) {
++        view.offset = play-rect.width()*0.12;
++    }
++    view.offset = view.offset.clamp(0.0,(duration*view.scale-rect.width()*0.8).max(0.0));
++    let scale = view.scale;
++    let origin = rect.left()+5.0-view.offset;
++    let x = |t:Tick| origin+t.seconds() as f32*scale;
++    let frame = q.settings.frame_rate.frame_duration().0.max(1);
++    let at = |px:f32| {
++        let frames = (((px-origin).max(0.0) as f64/scale as f64)*TICKS_PER_SECOND as f64/frame as f64).round() as i64;
++        Tick(frames.saturating_mul(frame).min(Tick::MAX.0))
++    };
++    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
++    painter.rect_filled(rect,0.0,Ink::from_rgb(26,26,29));
++    let ruler = Rect::from_min_size(rect.min,vec2(rect.width(),23.0));
++    painter.rect_filled(ruler,0.0,Ink::from_rgb(43,43,47));
++    let step = (86.0/scale).max(1.0).log2().ceil().exp2();
++    let first = (view.offset/scale/step).floor() as i64;
++    for i in first..=first+(rect.width()/86.0).ceil() as i64+1 {
++        let sec = (i as f32*step) as i64;
++        let px = origin+sec as f32*scale;
++        painter.text(pos2(px+3.0,rect.top()+4.0),Align2::LEFT_TOP,format!("{:02}:{:02}:{:02}",sec/3600,sec/60%60,sec%60),FontId::monospace(10.0),Ink::LIGHT_GRAY);
++        painter.line_segment([pos2(px,ruler.bottom()-6.0),pos2(px,ruler.bottom())],Stroke::new(1.0,Ink::GRAY));
++    }
++    let area = Rect::from_min_max(pos2(rect.left(),ruler.bottom()),rect.max);
++    let body = painter.with_clip_rect(area.intersect(ui.clip_rect()));
++    let mut media = HashMap::new();
++    for group in q.pictures() { for c in group.items { media.insert(c.id,(c,false)); } }
++    for n in 0..q.mix_inputs().len() { for c in q.sound_events(n).items { media.insert(c.id,(c,true)); } }
++    let mut cards = Vec::new();
++    for &(key,_) in &story.spine {
++        if let Some(&(c,_)) = media.get(&key) { cards.push((c,0i32,None)); }
++    }
++    let mut links: Vec<_> = story.anchors.iter().filter_map(|&(key,owner,_)| {
++        let &(c,sound) = media.get(&key)?;
++        Some((c,sound,owner))
++    }).collect();
++    links.sort_by_key(|(c,_,_)| (c.start,c.id.0));
++    let (mut above,mut below) = (vec![],vec![]);
++    for (c,sound,owner) in links {
++        let k = if sound { depth(&mut below,c.start,c.end()) as i32 } else { -(depth(&mut above,c.start,c.end()) as i32) };
++        cards.push((c,k,owner));
++    }
++    let mid = area.center().y;
++    view.vertical = view.vertical.clamp(-(below.len() as f32*51.0+48.0-area.height()/2.0).max(0.0),
++        (above.len() as f32*51.0+48.0-area.height()/2.0).max(0.0));
++    let cy = mid+view.vertical;
++    if story.spine.is_empty() {
++        body.text(area.center(),Align2::CENTER_CENTER,"Drop media here to start the storyline",FontId::proportional(14.0),Ink::LIGHT_GRAY);
++    }
++    let bg = ui.interact(rect,ui.scope_id().with(("story",id.0)),Sense::click_and_drag());
++    let mut action = None;
++    for (c,k,parent) in cards {
++        let start = app.tl.motion.shown(c.id,c.start);
++        let top = match k { 0=>cy-40.0, n if n<0=>cy-40.0+n as f32*51.0, n=>cy+44.0+(n-1) as f32*51.0 };
++        let height = if k==0 {80.0} else {47.0};
++        let r = Rect::from_min_size(pos2(x(start),top),vec2((c.duration.seconds() as f32*scale-1.0).max(1.0),height));
++        if !r.intersects(area) { continue; }
++        let ink = if k>0 { Ink::from_rgb(24,94,71) } else if k<0 {Ink::from_rgb(93,62,132)} else {Ink::from_rgb(35,77,128)};
++        if let Some(&(p,_)) = parent.and_then(|key| media.get(&key)) {
++            let px = x(start.max(app.tl.motion.shown(p.id,p.start)))+2.0;
++            body.line_segment([pos2(px,r.center().y),pos2(px,cy+40.0*k.signum() as f32)],Stroke::new(1.5,ink));
++        }
++        body.rect_filled(r,3.0,ink);
++        let visible = area.intersect(r);
++        let text = body.with_clip_rect(visible.intersect(ui.clip_rect()));
++        text.text(r.left_top()+vec2(5.0,2.0),Align2::LEFT_TOP,&c.name,FontId::proportional(11.0),Ink::WHITE);
++        paint_media(app,ui,q,c,Rect::from_min_max(r.min+vec2(1.0,17.0),r.max-vec2(1.0,1.0)).intersect(Rect::from_min_max(pos2(r.left(),area.top()),pos2(r.right(),area.bottom()))),k>0);
++        if app.session.state.selection.contains(&c.id) {
++            body.rect_stroke(r,3.0,Stroke::new(2.0,Ink::from_rgb(255,204,48)),egui::StrokeKind::Inside);
++        }
++        let resp = ui.interact(visible,ui.scope_id().with(("story-clip",id.0,c.id.0)),Sense::click_and_drag());
++        if resp.clicked() && let Some(pt) = resp.interact_pointer_pos() {
++            if app.ui.tool == Tool::Razor {
++                action = Some(("sequence.addEdit",json!({"time":at(pt.x).0})));
++            } else {
++                action = Some(("timeline.select",json!({"clips":[c.id.0],"toggle":ctx.input(|i| i.modifiers.shift)})));
++            }
++        }
++        if resp.drag_started() && let Some(pt) = ctx.input(|i| i.pointer.press_origin()) {
++            let edge = if (pt.x-r.left()).abs()<5.0 {-1} else if (pt.x-r.right()).abs()<5.0 {1} else {0};
++            view.drag = Some((c.id,edge,pt.x));
++        }
++    }
++    if let Some((key,edge,press)) = view.drag {
++        if let (Some(pt),Some(&(c,_))) = (pointer,media.get(&key)) {
++            let delta = at(pt.x)-at(press);
++            let time = (c.start+delta).max(Tick::ZERO);
++            let primary = story.spine.iter().any(|a| a.0==key);
++            let before = story.spine.iter().filter(|a| a.0!=key).filter_map(|a|media.get(&a.0))
++                .find(|(o,_)| at(pt.x)<o.start+Tick(o.duration.0/2)).map(|(o,_)|o);
++            let guide = if edge!=0 {pt.x} else if primary {before.map_or_else(||story.spine.last().and_then(|a|media.get(&a.0)).map_or(origin,|(c,_)|x(c.end())),|o|x(o.start))} else {x(time)};
++            body.line_segment([pos2(guide,area.top()),pos2(guide,area.bottom())],Stroke::new(2.0,Ink::YELLOW));
++            if ctx.input(|i| i.pointer.primary_released()) && area.contains(pt) {
++                action = Some(if edge!=0 {
++                    ("timeline.trim",json!({"clip":key.0,"edge":if edge<0 {"in"} else {"out"},"delta":delta.0,"linked":primary}))
++                } else if primary {
++                    ("sequence.flowReorder",json!({"clips":[key.0],"before":before.map(|o|o.id.0)}))
++                } else {
++                    ("sequence.flowSlide",json!({"clip":key.0,"time":time.0}))
++                });
++            }
++        }
++        if !ctx.input(|i| i.pointer.primary_down()) { view.drag = None; }
++    } else if (bg.clicked()||bg.dragged()) && let Some(pt) = pointer {
++        send(app,"playhead.set",json!({"time":at(pt.x).0}));
++    }
++    if let Some((name,args)) = action { send(app,name,args); }
++    app.tl.skim = hover.filter(|_| !app.tl.skim_disabled && !app.playback.playing && view.drag.is_none()).map(|pt|(id,at(pt.x)));
++    for (px,color) in [(x(app.session.playhead()),Ink::WHITE),(app.tl.skim.map_or(-100.0,|(_,t)|x(t)),Ink::from_rgb(255,86,60))] {
++        painter.line_segment([pos2(px,rect.top()),pos2(px,rect.bottom())],Stroke::new(1.0,color));
++    }
++    let zone = || DropZone::new(ui.layer_id(),area);
++    let target = drops::empty_rule(area,app.session.prefs.timeline.drop_import_to_timeline);
++    let owner = ui.scope_id().with("story-media");
++    let internal = zone_target::<DragPayload,_>(ui,owner.with("items"),zone(),&target);
++    let files = zone_target::<OsFiles,_>(ui,owner.with("files"),zone(),&target);
++    if let Some(drop) = internal.or(files) {
++        let items = match drop {
++            drops::EmptyDrop::Items(ids)=>ids,
++            drops::EmptyDrop::Paths(paths)=>app.import_paths(&ctx,paths),
++            drops::EmptyDrop::BrowserFiles(paths)=>drops::browser_items(app,&ctx,&paths),
++        };
++        let ids:Vec<_> = items.iter().map(|item|item.0).collect();
++        if !ids.is_empty() {
++            send(app,"timeline.place",json!({"items":ids,"time":pointer.map_or(q.output_end(),|pt|at(pt.x)).0,"insert":true}));
++        }
++    }
++    app.tl.canvas = view;
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn magnetic_layers_reuse_space_at_exact_cut() {
++        let mut ends = vec![];
++        assert_eq!(depth(&mut ends,Tick(0),Tick(10)),1);
++        assert_eq!(depth(&mut ends,Tick(2),Tick(15)),2);
++        assert_eq!(depth(&mut ends,Tick(10),Tick(14)),1);
++        assert_eq!(depth(&mut ends,Tick(15),Tick(16)),1);
++    }
++}
 --- a/crates/ui-egui/src/panels/timeline/model.rs
 +++ b/crates/ui-egui/src/panels/timeline/model.rs
 @@ -182,6 +182,15 @@
@@ -4114,10 +4494,19 @@
 +}
 --- a/crates/ui-egui/src/panels/timeline.rs
 +++ b/crates/ui-egui/src/panels/timeline.rs
-@@ -42,6 +42,12 @@
+@@ -20,6 +20,7 @@
+ use crate::state::Tool;
+ 
+ mod clips;
++mod magnetic;
+ mod drops;
+ mod edits;
+ mod empty;
+@@ -42,6 +43,13 @@
  /// Session state of the Timeline.
  #[derive(Default)]
  pub struct TlState {
++    canvas: magnetic::View,
 +    /// Hover preview never writes the transport playhead or the project.
 +    pub skim_disabled: bool,
 +    pub show_track_controls: bool,
@@ -4127,16 +4516,17 @@
      /// Retain only the last sequence's render spans, without keeping the project alive.
      bar_project: std::sync::Weak<filmcraft_project::Project>,
      bar: craft_preview_policy::snapshot::Snapshot<(ItemId, u64), filmcraft_engine::previews::BarSpan>,
-@@ -76,6 +82,8 @@
+@@ -76,6 +84,9 @@
      /// Forget cached waveform peaks, duplicate markers and wanted thumbnails: they are keyed by item id, and ids repeat
      /// across projects (opening another project would otherwise show the old project's).
      pub fn reset_media_caches(&mut self) {
 +        self.motion = FlowMotion::default();
++        self.canvas = magnetic::View::default();
 +        self.skim = None;
          self.bar.clear();
          *self.clip_index.get_mut() = None;
          self.peaks.clear();
-@@ -252,10 +260,58 @@
+@@ -252,10 +263,58 @@
          .collect()
  }
  
@@ -4195,16 +4585,24 @@
      clips::pump(app, &ctx);
      drops::pump_probes(app, &ctx);
      // The project snapshot is an `Arc` clone: the sequence stays readable while commands mutate the session.
-@@ -271,6 +327,8 @@
+@@ -271,6 +330,16 @@
      let tip = app.tl.preview.tip();
      let palette = label_palette(app);
      let render_bar = render_bar(app, seq_id);
 +    app.tl.motion.update(seq_id, seq, &project, &ctx,
 +        seq.flow.enabled && !app.tl.motion_off && !app.playback.playing && !app.tl.preview.is_running());
++    if seq.flow.enabled && seq.flow.story.is_some() && !app.tl.show_track_controls && app.ui.workspace == crate::dock::STUDIO_WORKSPACE {
++        app.tl.rows.clear();
++        app.tl.axis = None;
++        app.tl.zones = None;
++        app.tl.laid_out = None;
++        magnetic::show(app, ui, rect, seq_id, seq);
++        return;
++    }
      let storage = model::Storage::new(app, seq);
      let (output, (view, v_scroll, a_scroll)) = {
          let shared: &FilmcraftApp = app;
-@@ -309,7 +367,7 @@
+@@ -309,7 +378,7 @@
                      .linked_selection(shared.session.state.linked_selection)
                      .no_modifier_trims(prefs.trim.selection_tool_roll_ripple)
                      .follow(follow, shared.playback.playing)
@@ -4213,7 +4611,7 @@
                      .divider(tv.split)
                      .content(move |cx, face, visible, info| clips::paint(shared, cx, face, visible, info))
                      .wheel_scroll(wheel)
-@@ -359,6 +417,25 @@
+@@ -359,6 +428,25 @@
          app.tl.zones = Some(output.zones);
          app.tl.laid_out = Some(seq_id);
      }
@@ -4239,7 +4637,7 @@
      if let Some(toolbar) = &output.toolbar {
          toolbar::after(app, ui.ctx(), toolbar);
          toolbar::settings(app, ui, &toolbar.settings);
-@@ -372,3 +449,52 @@
+@@ -372,3 +460,52 @@
      }
      menus::show(app, ui, &response);
  }
