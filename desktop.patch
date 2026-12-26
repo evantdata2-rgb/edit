@@ -18,8 +18,166 @@
  pub const FORBIDDEN_ENV_VARS: &[&str] = &["FILMCRAFT_DATA_DIR"];
  /// The portable marker `filmcraft_engine::autosave` looks for beside the executable.
 --- /dev/null
++++ b/crates/edit/src/flow/story_edit.rs
+@@ -0,0 +1,155 @@
++//! Immutable editorial operations. The caller owns media, effects and undo history.
++use super::{plan, problem, shifted, FlowEdit};
++use crate::{EditError, Result};
++use filmcraft_project::{ClipId, Storyline};
++use filmcraft_time::Tick;
++use std::collections::{HashMap, HashSet};
++
++pub enum Change {
++    Insert { requested: Tick, clips: Vec<(ClipId, Tick)> },
++    Move { clips: Vec<ClipId>, before: Option<ClipId> },
++    Connect { child: ClipId, parent: ClipId, offset: Tick },
++    /// Reject orphaning an attachment unless explicitly selected too.
++    Delete(Vec<ClipId>),
++}
++
++pub struct Revision {
++    pub story: Storyline,
++    pub starts: HashMap<ClipId, Tick>,
++    pub insertion: Option<(Tick, Tick)>, // actual cut and inserted duration
++}
++
++fn resolve(story: &Storyline) -> Result<HashMap<ClipId, Tick>> {
++    let primary: HashSet<_> = story.spine.iter().map(|c| c.0).collect();
++    if story.anchors.iter().any(|a| a.1.is_some_and(|id| !primary.contains(&id))) {
++        return Err(problem("Attachment requires a primary clip"));
++    }
++    let (starts, _) = plan(story, FlowEdit::Pack, None)?;
++    if starts.values().any(|t| *t < Tick::ZERO) {
++        return Err(problem("Attachment would start before zero"));
++    }
++    Ok(starts)
++}
++
++/// No changes are made to the input even if the proposed result is invalid.
++pub fn edit(source: &Storyline, change: Change) -> Result<Revision> {
++    let old = resolve(source)?;
++    let mut story = source.clone();
++    let mut insertion = None;
++    match change {
++        Change::Insert { requested, clips } => {
++            if clips.is_empty() {
++                return Err(problem("Empty insert"));
++            }
++            let mut length = Tick::ZERO;
++            for &(_, duration) in &clips {
++                if duration <= Tick::ZERO {
++                    return Err(problem("Invalid clip duration"));
++                }
++                length = shifted(length, duration)?;
++            }
++            let mut cut = Tick::ZERO;
++            let mut index = 0;
++            for (i, &(id, duration)) in source.spine.iter().enumerate() {
++                let end = shifted(old[&id], duration)?;
++                // Choose the earlier boundary when equidistant.
++                if end.0.abs_diff(requested.0) < cut.0.abs_diff(requested.0) {
++                    cut = end;
++                    index = i + 1;
++                }
++            }
++            story.spine.splice(index..index, clips);
++            insertion = Some((cut, length));
++        }
++        Change::Move { clips, before } => {
++            let selected: HashSet<_> = clips.iter().copied().collect();
++            if selected.len() != clips.len() || selected.is_empty() {
++                return Err(problem("Expected distinct primary clips"));
++            }
++            let mut moving = Vec::new();
++            story.spine.retain(|c| {
++                if selected.contains(&c.0) {
++                    moving.push(*c);
++                    false
++                } else {
++                    true
++                }
++            });
++            if moving.len() != selected.len() {
++                return Err(problem("Move requires primary clips"));
++            }
++            let index = match before {
++                Some(id) => story.spine.iter().position(|c| c.0 == id).ok_or(EditError::NoItem(id))?,
++                None => story.spine.len(),
++            };
++            story.spine.splice(index..index, moving);
++        }
++        Change::Connect { child, parent, offset } => {
++            story.anchors.push((child, Some(parent), offset));
++        }
++        Change::Delete(ids) => {
++            let selected: HashSet<_> = ids.into_iter().collect();
++            if selected.is_empty() || selected.iter().any(|id| !old.contains_key(id)) {
++                return Err(problem("Invalid delete selection"));
++            }
++            story.spine.retain(|c| !selected.contains(&c.0));
++            story.anchors.retain(|a| !selected.contains(&a.0));
++        }
++    }
++    let starts = resolve(&story)?;
++    Ok(Revision { story, starts, insertion })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    fn sample() -> Storyline {
++        Storyline {
++            spine: vec![(ClipId(1), Tick(10)), (ClipId(2), Tick(20))],
++            anchors: vec![(ClipId(3), Some(ClipId(2)), Tick(2)), (ClipId(4), None, Tick(7))],
++        }
++    }
++
++    #[test]
++    fn insert_move_and_delete_preserve_offsets() {
++        let a = edit(&sample(), Change::Insert {
++            requested: Tick(11), clips: vec![(ClipId(5), Tick(6))],
++        }).unwrap();
++        assert_eq!(a.insertion, Some((Tick(10), Tick(6))));
++        assert_eq!(a.starts[&ClipId(3)], Tick(18));
++        let b = edit(&a.story, Change::Move {
++            clips: vec![ClipId(2)], before: Some(ClipId(1)),
++        }).unwrap();
++        assert_eq!(b.starts[&ClipId(3)], Tick(2));
++        assert_eq!(b.starts[&ClipId(4)], Tick(7));
++        let c = edit(&b.story, Change::Delete(vec![ClipId(2), ClipId(3)])).unwrap();
++        assert_eq!(c.starts[&ClipId(1)], Tick::ZERO);
++        assert_eq!(c.starts[&ClipId(5)], Tick(10));
++    }
++
++    #[test]
++    fn first_clip_and_audio_lead() {
++        let a = edit(&Storyline::default(), Change::Insert {
++            requested: Tick(90), clips: vec![(ClipId(1), Tick(10)), (ClipId(2), Tick(5))],
++        }).unwrap();
++        let b = edit(&a.story, Change::Connect {
++            child: ClipId(3), parent: ClipId(2), offset: Tick(-2),
++        }).unwrap();
++        assert_eq!(b.starts[&ClipId(3)], Tick(8));
++        assert!(edit(&b.story, Change::Delete(vec![ClipId(1)])).is_err());
++    }
++
++    #[test]
++    fn bad_edits_do_not_mutate_original() {
++        let s = sample();
++        for change in [
++            Change::Delete(vec![ClipId(2)]),
++            Change::Connect { child: ClipId(6), parent: ClipId(3), offset: Tick(1) },
++            Change::Insert { requested: Tick(0), clips: vec![(ClipId(3), Tick(1))] },
++            Change::Insert { requested: Tick(0), clips: vec![(ClipId(6), Tick::MAX)] },
++        ] {
++            assert!(edit(&s, change).is_err());
++        }
++        assert_eq!(s, sample());
++    }
++}
+--- /dev/null
 +++ b/crates/edit/src/flow.rs
-@@ -0,0 +1,730 @@
+@@ -0,0 +1,737 @@
 +//! Flow lane editing, an original track-backed sequence workflow.
 +//!
 +//! V1 is the primary lane. Pack, reorder and removal plan every destination from the original
@@ -27,6 +185,8 @@
 +//! primary clip; other clips and captions on sync-enabled lanes follow the primary clip under
 +//! their start. Ambiguous attachments, locked material, overlaps and transitions that would be
 +//! torn apart are refused rather than overwritten. No media is rewritten.
++pub mod story_edit;
++
 +use std::collections::{HashMap, HashSet};
 +
 +use filmcraft_project::{ClipId, Sequence, TrackItem};
@@ -114,7 +274,13 @@
 +    let primary = &primary_track.items;
 +    let primary_id = primary_track.id;
 +    let story = snapshot(seq)?;
-+    let (positions, mut removed) = plan(&story, operation, trim.as_ref())?;
++    let (positions, mut removed) = match operation {
++        FlowEdit::ReorderBlock { clips, before } if trim.is_none() => {
++            let revision = story_edit::edit(&story, story_edit::Change::Move { clips, before })?;
++            (revision.starts, HashSet::new())
++        }
++        op => plan(&story, op, trim.as_ref())?,
++    };
 +    let removed_primary = removed.clone();
 +    let by_id: HashMap<_, _> = primary.iter().map(|c| (c.id, c)).collect();
 +    let mut deltas = HashMap::new();
@@ -348,15 +514,14 @@
 +    {
 +        return Err(problem("Flow insert requires a contiguous primary block"));
 +    }
-+    let length = block.last().ok_or_else(|| problem("Flow insert needs a primary clip"))?.end() - origin;
 +    let story = snapshot(&work)?;
-+    let (starts, _) = plan(&story, FlowEdit::Pack, None)?;
-+    let mut cut = Tick::ZERO;
-+    for &(id, duration) in &story.spine {
-+        let end = shifted(starts[&id], duration)?;
-+        if end.0.abs_diff(requested.0) < cut.0.abs_diff(requested.0) { cut = end; }
-+    }
-+    let later: HashSet<_> = story.spine.iter().map(|c| c.0).filter(|id| starts[id] >= cut).collect();
++    let revision = story_edit::edit(&story, story_edit::Change::Insert {
++        requested,
++        clips: block.iter().map(|c| (c.id, c.duration)).collect(),
++    })?;
++    let (cut, length) = revision.insertion.ok_or_else(|| problem("Missing insertion range"))?;
++    let later: HashSet<_> = story.spine.iter().map(|c| c.0)
++        .filter(|id| revision.starts[id] > cut).collect();
 +    let mut move_ids = later.clone();
 +    let captions: HashSet<_> = work.caption_tracks.iter().filter(|t| t.sync_lock).flat_map(|t| &t.captions)
 +        .filter(|c| at_time(&primary.items, c.start).is_some_and(|id| later.contains(&id))).map(|c| c.id).collect();
@@ -1168,6 +1333,63 @@
 +    let reopened: Sequence = serde_json::from_slice(&saved).unwrap();
 +    assert_eq!(reopened,fx.seq);
 +}
+--- a/crates/engine/src/clip_ops/file.rs
++++ b/crates/engine/src/clip_ops/file.rs
+@@ -11,7 +11,7 @@
+ // ---------------------------------------------------------------------------------------------
+ 
+ pub(super) fn sequence_from_clip(s: &mut Session, p: &Value) -> Result<Value> {
+-    s.one_undo_step("New Sequence From Clip", |s| new_sequence_from_clip(s, p))
++    s.one_undo_step_or_none("New Sequence From Clip", |s| new_sequence_from_clip(s, p))
+ }
+ 
+ fn new_sequence_from_clip(s: &mut Session, p: &Value) -> Result<Value> {
+@@ -69,6 +69,11 @@
+         )?;
+         at = s.active_sequence().map(|q| q.duration()).unwrap_or(at);
+         placed.extend(ids.iter().map(|c| c.0));
++    }
++    if p.get("flow").and_then(Value::as_bool) == Some(true)
++        && s.active_sequence().is_some_and(|q| q.video_tracks.first().is_some_and(|t| !t.items.is_empty()))
++    {
++        crate::flow::set_mode(s, &json!({"on": true}))?;
+     }
+     s.state.selection.clear();
+     s.events.push(crate::Event::OpenSequence(seq));
+--- a/crates/engine/src/clip_ops.rs
++++ b/crates/engine/src/clip_ops.rs
+@@ -86,7 +86,7 @@
+ pub(crate) fn commands() -> Vec<CommandSpec> {
+     vec![
+         // ---------------- File ----------------
+-        spec("file.newSequenceFromClip", "Sequence From Clip", &["File", "New"], None, r#"{"items":[id]?}"#, has_clip_items, sequence_from_clip),
++        spec("file.newSequenceFromClip", "Sequence From Clip", &["File", "New"], None, r#"{"items":[id]?,"flow":bool?}"#, has_clip_items, sequence_from_clip),
+         spec(
+             "file.newBinFromSelection",
+             "Bin From Selection",
+--- a/crates/engine/src/clip_ops_tests.rs
++++ b/crates/engine/src/clip_ops_tests.rs
+@@ -659,6 +659,20 @@
+     let duplicate = ItemId(s.execute("edit.duplicate", json!({})).unwrap()["items"][0].as_u64().unwrap());
+     let result = s.execute("edit.consolidateDuplicates", json!({})).unwrap();
+     assert_eq!(result["removed"], json!([duplicate.0]), "equal-rate copies should still consolidate");
++}
++
++#[test]
++fn magnetic_sequence_from_clips_is_one_undo_step() {
++    let mut s = demo();
++    let a = item_named(&s, "Desert_Dunes.mp4");
++    let b = item_named(&s, "Misty_Forest.mp4");
++    let result = s.execute("file.newSequenceFromClip", json!({"items": [a.0, b.0], "flow": true})).unwrap();
++    let id = ItemId(result["sequence"].as_u64().unwrap());
++    let q = s.project.sequence(id).unwrap();
++    assert!(q.flow.enabled && q.output_ready());
++    assert_eq!(q.flow.story.as_ref().unwrap().spine.len(), 2);
++    s.execute("edit.undo", json!({})).unwrap();
++    assert!(s.project.sequence(id).is_none());
+ }
+ 
+ #[test]
 --- a/crates/engine/src/commands.rs
 +++ b/crates/engine/src/commands.rs
 @@ -635,6 +635,9 @@
@@ -3413,6 +3635,18 @@
          let prepared = prepare_picture(app, &ctx, which, &mv, &request);
          picture_canvas(app, ui, PicturePass { area: video_area, which, mv: &mv, frame: frame_size, texture: prepared.shown, reference: false, cinema, name });
      }
+--- a/crates/ui-egui/src/panels/project.rs
++++ b/crates/ui-egui/src/panels/project.rs
+@@ -1110,7 +1110,8 @@
+             },
+             BinEvent::FooterDrop { action: NEW_ITEM, keys, .. } => {
+                 let items: Vec<u64> = keys.iter().filter_map(|k| if let ProjectKey::Item(i) = k { Some(*i) } else { None }).collect();
+-                actions.push(("file.newSequenceFromClip".into(), json!({"items": items})));
++                let magnetic = app.ui.workspace == crate::dock::STUDIO_WORKSPACE;
++                actions.push(("file.newSequenceFromClip".into(), json!({"items": items, "flow": magnetic})));
+             }
+             BinEvent::NewBin => {
+                 let shown = shown_bin_of(app, panel);
 --- a/crates/ui-egui/src/panels/sequence_settings.rs
 +++ b/crates/ui-egui/src/panels/sequence_settings.rs
 @@ -270,7 +270,10 @@
