@@ -38,7 +38,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev libvulkan1
       - name: Story editing and placement
         working-directory: filmcraft
-        run: cargo test --locked -p filmcraft-edit --lib flow::
+        run: |
+          cargo test --locked -p filmcraft-edit --lib flow::
       - name: Commands and project persistence
         working-directory: filmcraft
         run: cargo test --locked -p filmcraft-engine -p filmcraft-format --lib -- magnetic flow_lane
