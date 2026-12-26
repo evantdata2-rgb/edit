@@ -4,7 +4,7 @@ import AppKit
 final class DraftDragView: NSView, NSDraggingSource {
     var xml = "" { didSet { needsDisplay = true; toolTip = xml.isEmpty ? "Prepare a valid draft first" : "Drag to Final Cut Pro" } }
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(red:0.12,green:0.17,blue:0.21,alpha:1).setFill(); NSRectFill(bounds)
+        NSColor(red:0.12,green:0.17,blue:0.21,alpha:1).setFill(); NSBezierPath(rect: bounds).fill()
         let rect = bounds.insetBy(dx:12,dy:7)
         (xml.isEmpty ? NSColor.gray : NSColor(red:0.48,green:0.88,blue:0.77,alpha:1)).setStroke()
         let path = NSBezierPath(roundedRect:rect,xRadius:7,yRadius:7);path.lineWidth = 1;path.stroke()
