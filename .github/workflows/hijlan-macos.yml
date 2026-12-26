@@ -179,10 +179,10 @@ jobs:
       - name: Upload developer test DMG only
         uses: actions/upload-artifact@v4
         with:
-          name: HIJLAN-Studio-0.2.1-Universal-TEST
+          name: HIJLAN-Studio-0.2.2-Universal-TEST
           path: |
-            build-ci/HIJLAN-Studio-0.2.1-Universal-TEST.dmg
-            build-ci/HIJLAN-Studio-0.2.1-Universal-TEST.dmg.sha256
+            build-ci/HIJLAN-Studio-0.2.2-Universal-TEST.dmg
+            build-ci/HIJLAN-Studio-0.2.2-Universal-TEST.dmg.sha256
           if-no-files-found: error
           retention-days: 3
       - name: Remove temporary SDK image

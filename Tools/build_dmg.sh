@@ -25,7 +25,7 @@ STAGING="$(mktemp -d "$OUT/staging.XXXXXX")"
 trap 'rm -rf "$STAGING"' EXIT
 ditto "$APP" "$STAGING/HIJLAN Studio.app"
 ln -s /Applications "$STAGING/Applications"
-DMG="$OUT/HIJLAN-Studio-0.2.1-Universal-TEST.dmg"
+DMG="$OUT/HIJLAN-Studio-0.2.2-Universal-TEST.dmg"
 hdiutil create -volname "HIJLAN Studio" -srcfolder "$STAGING" -format UDZO -ov "$DMG"
 hdiutil verify "$DMG"
 shasum -a 256 "$DMG" > "$DMG.sha256"

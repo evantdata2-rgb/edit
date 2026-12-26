@@ -7,7 +7,7 @@ MOUNT="$TEMP/mount"
 mkdir -p "$MOUNT" "$TEMP/Installed"
 cleanup(){ hdiutil detach "$MOUNT" -force >/dev/null 2>&1 || true; rm -rf "$TEMP"; }
 trap cleanup EXIT
-hdiutil attach "build-ci/HIJLAN-Studio-0.2.1-Universal-TEST.dmg" -readonly -nobrowse -mountpoint "$MOUNT"
+hdiutil attach "build-ci/HIJLAN-Studio-0.2.2-Universal-TEST.dmg" -readonly -nobrowse -mountpoint "$MOUNT"
 APP="$TEMP/Installed/HIJLAN Studio.app"
 ditto "$MOUNT/HIJLAN Studio.app" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
