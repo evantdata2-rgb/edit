@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 350
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: never
@@ -57,6 +57,9 @@ jobs:
         working-directory: filmcraft
         env:
           MACOS_SIGN_IDENTITY: '-'
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_BUILD_JOBS: "3"
           FILMCRAFT_VERSION: 0.21.1-fcpcraft-v2
           DIST: ${{ runner.temp }}/craft-dist
         run: |
@@ -70,6 +73,10 @@ jobs:
       - name: Test magnetic editing and persistence
         if: runner.os == 'macOS'
         working-directory: filmcraft
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_BUILD_JOBS: "3"
         run: |
           cargo test --locked --release --target aarch64-apple-darwin -p filmcraft-edit -p filmcraft-format -p filmcraft-engine --lib magnetic_
           cargo test --locked --release --target aarch64-apple-darwin -p filmcraft-edit -p filmcraft-engine --lib flow_lane_
