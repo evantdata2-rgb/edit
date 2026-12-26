@@ -24,4 +24,4 @@ sudo installer -pkg "$pkg" -target /
 root="$(bash Tools/find_sdk.sh)"
 echo "SDK installed: $root"
 # Check the supplied static entry library includes both target architectures.
-lipo -verify_arch x86_64 arm64 "$root/usr/lib/libProExtension.a"
+lipo "$root/usr/lib/libProExtension.a" -verify_arch x86_64 arm64

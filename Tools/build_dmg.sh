@@ -15,8 +15,8 @@ test -d "$APPEX"
 test -f "$APPEX/Contents/Info.plist"
 APP_BIN="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
 EXT_BIN="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APPEX/Contents/Info.plist")"
-lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/$APP_BIN"
-lipo -verify_arch arm64 x86_64 "$APPEX/Contents/MacOS/$EXT_BIN"
+lipo "$APP/Contents/MacOS/$APP_BIN" -verify_arch arm64 x86_64
+lipo "$APPEX/Contents/MacOS/$EXT_BIN" -verify_arch arm64 x86_64
 # Test signing; not a Developer ID or notarized release.
 codesign --force --sign - --entitlements Extension/Extension.entitlements "$APPEX"
 codesign --force --sign - --entitlements Container/Container.entitlements "$APP"
